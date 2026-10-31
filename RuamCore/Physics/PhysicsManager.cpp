@@ -18,8 +18,9 @@ namespace RuamEngine
         {
             Rigidbody* rb = col->getComponent<Rigidbody>();
             if (!col->enabled() || !rb || rbIdsUpdated.count(rb->id())) continue;
-            if (rb->m_useGravity) rb->m_velocity += rb->m_gravity*RuamTime::DeltaTime();
-            rb->transform()->translate(rb->m_velocity*RuamTime::DeltaTime());
+            rb->m_velocity *= 1.f / (1.f + rb->m_drag * RuamTime::DeltaTime()); // Apply drag
+            if (rb->m_useGravity) rb->m_velocity += rb->m_gravity * RuamTime::DeltaTime(); // Apply gravity
+            rb->transform()->translate(rb->m_velocity*RuamTime::DeltaTime()); // Translate according to velocity
             rbIdsUpdated.insert(rb->id());
         }
         std::vector<Collision> collisions = {};

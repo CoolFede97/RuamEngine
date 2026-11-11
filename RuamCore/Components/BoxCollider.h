@@ -14,10 +14,9 @@ namespace RuamEngine
 
     public:
         BoxCollider(unsigned int entityId);
-        ~BoxCollider();
 
-        glm::vec3 m_center;
-        glm::vec3 m_halfSize;
+        glm::vec3 m_center = {0, 0, 0};
+        glm::vec3 m_halfSize = {0.5, 0.5, 0.5};
 
         std::vector<FieldInfo> fields() override
         {
@@ -28,9 +27,10 @@ namespace RuamEngine
         }
 
        	void renderUpdate() override;
+        void renderStart() override;
 
     private:
-        void GetAndSetWithModelRenderer();
+        void GetAndSetWithModelRenderer(); // Adjusts size by looking at ModelRenderer
 
         std::vector<GizmoVertex> m_vertices = {};
         std::vector<unsigned int> m_indices =

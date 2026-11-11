@@ -1,5 +1,6 @@
 #include "PhysicsManager.h"
 #include "BoxCollider.h"
+#include "Collider.h"
 #include "Collision.h"
 #include "Rigidbody.h"
 #include "RuamTime.h"
@@ -8,13 +9,13 @@
 
 namespace RuamEngine
 {
-    std::vector<BoxCollider*> PhysicsManager::s_boxColliders = {};
+    std::vector<Collider*> PhysicsManager::s_colliders = {};
     std::map<colliderPairKey, Collision> PhysicsManager::s_previousCollisions = {};
 
     void PhysicsManager::Update()
     {
         std::set<unsigned int> rbIdsUpdated = {};
-        for (Collider* col : s_boxColliders)
+        for (Collider* col : s_colliders)
         {
             Rigidbody* rb = col->getComponent<Rigidbody>();
             if (!col->enabled() || !rb || rbIdsUpdated.count(rb->id())) continue;
@@ -25,20 +26,20 @@ namespace RuamEngine
         }
         std::vector<Collision> collisions = {};
 
-        for (int i = 0; i < s_boxColliders.size(); i++)
+        for (int i = 0; i < s_colliders.size(); i++)
         {
-            for (int j = i + 1; j < s_boxColliders.size(); j++)
+            for (int j = i + 1; j < s_colliders.size(); j++)
             {
                 glm::vec3 normal = glm::vec3(0,0,0);
                 float penetration = 0;
 
-                BoxCollider* boxA = s_boxColliders[i];
-                BoxCollider* boxB = s_boxColliders[j];
-                if (!boxA || !boxB) continue;
+                Collider* colA = s_colliders[i];
+                Collider* colB = s_colliders[j];
+                if (!colA || !colB) continue;
 
-                if (CheckAABBOverlap(boxA, boxB, normal, penetration))
+                if (CheckOverlap(colA, colB, normal, penetration))
                 {
-                    collisions.push_back({s_boxColliders[i], s_boxColliders[j], normal, penetration});
+                    collisions.push_back({s_colliders[i], s_colliders[j], normal, penetration});
                 }
             }
         }
@@ -64,13 +65,13 @@ namespace RuamEngine
         s_previousCollisions = currentCollisions;
     }
 
-    void PhysicsManager::AddBoxCollider(BoxCollider* box)
+    void PhysicsManager::AddCollider(Collider* col)
     {
-        s_boxColliders.push_back(box);
+        s_colliders.push_back(col);
     }
-    void PhysicsManager::RemoveBoxCollider(BoxCollider* box)
+    void PhysicsManager::RemoveCollider(Collider* col)
     {
-        auto it = std::find(s_boxColliders.begin(), s_boxColliders.end(), box);
-        if (it != s_boxColliders.end()) s_boxColliders.erase(it);
+        auto it = std::find(s_colliders.begin(), s_colliders.end(), col);
+        if (it != s_colliders.end()) s_colliders.erase(it);
     }
 }

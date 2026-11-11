@@ -3,6 +3,7 @@
 #include "GlobalLight.h"
 #include "ModelRenderer.h"
 #include "Rigidbody.h"
+#include "SphereCollider.h"
 #include "Transform.h"
 #include "Sandbox.h"
 #include "GameCamera.h"
@@ -18,5 +19,6 @@ namespace RuamEngine
         GameCamera::GameCameraRegister();
         Rigidbody::RigidbodyRegister();
         BoxCollider::BoxColliderRegister();
+        SphereCollider::SphereColliderRegister();
     }
 }

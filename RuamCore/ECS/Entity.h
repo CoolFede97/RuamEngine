@@ -141,12 +141,12 @@ namespace RuamEngine
 		void onCollisionExit(const CollisionInfo& col);
 		void onCollisionStay(const CollisionInfo& col);
 
-		unsigned int m_id;
+		unsigned int m_id = 0;
 		static unsigned int s_idCount;
-	    std::string m_name;
+	    std::string m_name = "";
 		Transform* m_transform = nullptr;
 		Scene* m_parentScene = nullptr;
-		ComponentVectorMap m_components;
+		ComponentVectorMap m_components = {};
 
 		bool m_enabled = true;
 		bool m_destroyFlag = false;

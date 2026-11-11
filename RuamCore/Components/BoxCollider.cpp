@@ -1,4 +1,5 @@
 #include "BoxCollider.h"
+#include "Collider.h"
 #include "Component.h"
 #include "GizmosManager.h"
 #include "ModelRenderer.h"
@@ -11,20 +12,19 @@ namespace RuamEngine
 {
     BoxCollider::BoxCollider(unsigned int entityId) : Collider(entityId), m_center(0,0,0), m_halfSize(0.5, 0.5, 0.5)
     {
-        PhysicsManager::AddBoxCollider(this);
-        if (SceneManager::ActiveScene()) GetAndSetWithModelRenderer();
+        m_type = ColliderType::aabb;
+        PhysicsManager::AddCollider(this);
     }
 
-    BoxCollider::~BoxCollider()
+    void BoxCollider::renderStart()
     {
-        PhysicsManager::RemoveBoxCollider(this);
+        GetAndSetWithModelRenderer();
     }
-
     void BoxCollider::renderUpdate()
     {
         m_vertices.clear();
-        glm::vec3 boxCenter = transform()->position() + m_center;
-        glm::vec3 boxScale = transform()->scale();
+        glm::vec3 boxCenter = transform()->globalPosition() + m_center;
+        glm::vec3 boxScale = transform()->globalScale();
         glm::vec3 halfX = glm::vec3(m_halfSize.x * boxScale.x, 0, 0);
         glm::vec3 halfY = glm::vec3(0, m_halfSize.y * boxScale.y, 0);
         glm::vec3 halfZ = glm::vec3(0, 0, m_halfSize.z * boxScale.z);

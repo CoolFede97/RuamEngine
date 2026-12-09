@@ -313,10 +313,21 @@ add_library(Geometry STATIC ${GEOMETRY_SRC})
 target_include_directories(Geometry PUBLIC ${CMAKE_SOURCE_DIR}/RuamCore/Maths/Geometry)
 target_link_libraries(Geometry PUBLIC Vendor)
 
+# -----------------------------------------------------------------------------------------------------
+
+# Utilities
+
+file (GLOB MATH_UTILITIES_SRC "${CMAKE_SOURCE_DIR}/RuamCore/Maths/Utilities/*.cpp")
+add_library(MathUtilities STATIC ${MATH_UTILITIES_SRC})
+target_include_directories(MathUtilities PUBLIC ${CMAKE_SOURCE_DIR}/RuamCore/Maths/Utilities)
+target_link_libraries(MathUtilities PUBLIC Vendor)
+
+# -----------------------------------------------------------------------------------------------------
+
 # Maths
 
 add_library(Maths INTERFACE)
-target_link_libraries(Maths INTERFACE Vec Geometry)
+target_link_libraries(Maths INTERFACE Vec Geometry MathUtilities)
 
 # ///////////////////////////////////////////////////////////////////////////////////////////////
 

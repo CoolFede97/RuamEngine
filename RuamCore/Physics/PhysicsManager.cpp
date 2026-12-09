@@ -1,5 +1,4 @@
 #include "PhysicsManager.h"
-#include "BoxCollider.h"
 #include "Collider.h"
 #include "Collision.h"
 #include "Rigidbody.h"
@@ -14,6 +13,7 @@ namespace RuamEngine
 
     void PhysicsManager::Update()
     {
+        std::cout << s_colliders.size() << "\n";
         std::set<unsigned int> rbIdsUpdated = {};
         for (Collider* col : s_colliders)
         {
@@ -51,6 +51,8 @@ namespace RuamEngine
         {
             colliderPairKey pair = {col.a, col.b};
             currentCollisions[pair] = col;
+            col.a->m_colliderPairKeys.push_back(pair);
+            col.b->m_colliderPairKeys.push_back(pair);
             CollisionInfo colInfoA {col.b, col.normal, col.penetration};
             CollisionInfo colInfoB {col.a, -col.normal, col.penetration};
             if (!s_previousCollisions.count(pair)) { pair.first->entity()->onCollisionEnter(colInfoA); pair.second->entity()->onCollisionEnter(colInfoB);}
@@ -73,5 +75,10 @@ namespace RuamEngine
     {
         auto it = std::find(s_colliders.begin(), s_colliders.end(), col);
         if (it != s_colliders.end()) s_colliders.erase(it);
+
+        for (colliderPairKey cpk : col->m_colliderPairKeys)
+        {
+            s_previousCollisions.erase(cpk);
+        }
     }
 }

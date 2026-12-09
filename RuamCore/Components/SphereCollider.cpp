@@ -3,7 +3,9 @@
 #include "GizmosManager.h"
 #include "PhysicsManager.h"
 #include "ModelRenderer.h"
+#include "RuamCore/Maths/Utilities/Conversions.h"
 #include "glm/geometric.hpp"
+#include <glm/gtc/quaternion.hpp>
 #include "Transform.h"
 
 #include <algorithm>
@@ -36,8 +38,11 @@ namespace RuamEngine
     void SphereCollider::renderUpdate()
     {
         m_vertices.clear();
-        glm::vec3 center = transform()->globalPosition() + m_center;
         glm::vec3 scale = transform()->globalScale();
+
+        glm::quat rot = vec3ToQuat(transform()->globalRotation());
+
+        glm::vec3 center = transform()->globalPosition() + rot * (m_center * scale) ;
         float radius = m_radius * std::max(std::max(scale.x, scale.y), scale.z);
 
         for (int i = 0; i < m_gizmoSegments; i++)

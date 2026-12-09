@@ -2,13 +2,13 @@
 
 #include "Collision.h"
 #include "Rigidbody.h"
-#include "Collider.h"
 
 #include <vector>
 #include <set>
 
 namespace RuamEngine
 {
+    class Collider;
     using colliderPairKey = std::pair<Collider*, Collider*>;
     class PhysicsManager
     {

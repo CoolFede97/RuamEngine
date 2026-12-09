@@ -1,6 +1,7 @@
 #include "Collision.h"
 #include "BoxCollider.h"
 #include "Collider.h"
+#include "Conversions.h"
 #include "Rigidbody.h"
 #include "SphereCollider.h"
 #include "Transform.h"
@@ -42,69 +43,115 @@ namespace RuamEngine
         outNormal = glm::normalize(sphereBPos - sphereAPos);
         return distance < sphereA->m_radius + sphereB->m_radius;
     }
+
+    // Code made by claude
     bool CheckBoxBoxOverlap(BoxCollider* boxA, BoxCollider* boxB, glm::vec3& outNormal, float& outPenetration)
     {
-        if (!boxA) {std::cerr << "Error: boxA is nullptr in a call to function CheckAABBOverlap\n"; return false;}
-        if (!boxB) {std::cerr << "Error: boxB is nullptr in a call to function CheckAABBOverlap\n"; return false;}
+        if (!boxA || !boxB) { std::cerr << "Error: null box in CheckBoxBoxOverlap\n"; return false; }
 
-        glm::vec3 posA = boxA->transform()->position() + boxA->m_center;
-        glm::vec3 posB = boxB->transform()->position() + boxB->m_center;
+        glm::mat3 RA = glm::mat3(vec3ToQuat(boxA->transform()->globalRotation()));
+        glm::mat3 RB = glm::mat3(vec3ToQuat(boxB->transform()->globalRotation()));
+
+        glm::vec3 scaleA = boxA->transform()->globalScale();
+        glm::vec3 scaleB = boxB->transform()->globalScale();
+
+        glm::vec3 eA = boxA->m_halfSize * scaleA;
+        glm::vec3 eB = boxB->m_halfSize * scaleB;
+
+        glm::vec3 posA = boxA->transform()->globalPosition() + RA * (boxA->m_center * scaleA);
+        glm::vec3 posB = boxB->transform()->globalPosition() + RB * (boxB->m_center * scaleB);
         glm::vec3 delta = posB - posA;
 
-        glm::vec3 scaleA = boxA->transform()->scale();
-        glm::vec3 halfSizeA = boxA->m_halfSize * scaleA;
-        glm::vec3 scaleB = boxB->transform()->scale();
-        glm::vec3 halfSizeB = boxB->m_halfSize * scaleB;
+        glm::vec3 axesA[3] = { RA[0], RA[1], RA[2] };
+        glm::vec3 axesB[3] = { RB[0], RB[1], RB[2] };
 
-        float overlapX = (halfSizeA.x + halfSizeB.x) - std::abs(delta.x);
-        float overlapY = (halfSizeA.y + halfSizeB.y) - std::abs(delta.y);
-        float overlapZ = (halfSizeA.z + halfSizeB.z) - std::abs(delta.z);
+        float minOverlap = std::numeric_limits<float>::max();
+        glm::vec3 bestAxis(0.0f);
 
-        if (overlapX<=0 || overlapY<=0 || overlapZ <= 0) return false;
-
-        if (overlapX < overlapY && overlapX < overlapZ)
+        auto testAxis = [&](glm::vec3 axis) -> bool
         {
-            outPenetration = overlapX;
-            outNormal = glm::vec3(delta.x >= 0 ? 1 : -1, 0, 0);
-        }
-        else if (overlapY < overlapZ)
-        {
-            outPenetration = overlapY;
-            outNormal = glm::vec3(0, delta.y >= 0 ? 1 : -1, 0);
-        }
-        else
-        {
-            outPenetration = overlapZ;
-            outNormal = glm::vec3(0, 0, delta.z >= 0 ? 1 : -1);
-        }
+            float len2 = glm::dot(axis, axis);
+            if (len2 < 1e-6f) return true;
+            axis /= std::sqrt(len2);
 
+            float rA = 0.0f, rB = 0.0f;
+            for (int i = 0; i < 3; i++)
+            {
+                rA += eA[i] * std::abs(glm::dot(axis, axesA[i]));
+                rB += eB[i] * std::abs(glm::dot(axis, axesB[i]));
+            }
+
+            float dist = glm::dot(delta, axis);
+            float overlap = rA + rB - std::abs(dist);
+            if (overlap <= 0.0f) return false;
+
+            if (overlap < minOverlap)
+            {
+                minOverlap = overlap;
+                bestAxis = dist >= 0.0f ? axis : -axis;
+            }
+            return true;
+        };
+
+        for (int i = 0; i < 3; i++) if (!testAxis(axesA[i])) return false;
+        for (int i = 0; i < 3; i++) if (!testAxis(axesB[i])) return false;
+        for (int i = 0; i < 3; i++)
+            for (int j = 0; j < 3; j++)
+                if (!testAxis(glm::cross(axesA[i], axesB[j]))) return false;
+
+        outPenetration = minOverlap;
+        outNormal = bestAxis;
         return true;
     }
 
+    // Code made by claude
     bool CheckSphereBoxOverlap(SphereCollider* sphere, BoxCollider* box, glm::vec3& outNormal, float& outPenetration)
     {
-        glm::vec3 spherePos = sphere->transform()->globalPosition() + sphere->m_center;
-        glm::vec3 boxPos = box->transform()->globalPosition() + box->m_center;
-        glm::vec3 boxHalfSize = box->m_halfSize * box->transform()->globalScale();
-        float nearestX = std::clamp(spherePos.x, boxPos.x - boxHalfSize.x, boxPos.x + boxHalfSize.x);
-        float nearestY = std::clamp(spherePos.y, boxPos.y - boxHalfSize.y, boxPos.y + boxHalfSize.y);
-        float nearestZ = std::clamp(spherePos.z, boxPos.z - boxHalfSize.z, boxPos.z + boxHalfSize.z);
+        if (!sphere || !box) { std::cerr << "Error: null collider in CheckSphereBoxOverlap\n"; return false; }
 
-        glm::vec3 nearestPoint = glm::vec3(nearestX, nearestY, nearestZ);
+        glm::mat3 RS = glm::mat3(vec3ToQuat(sphere->transform()->globalRotation()));
+        glm::mat3 RB = glm::mat3(vec3ToQuat(box->transform()->globalRotation()));
 
         glm::vec3 sphereScale = sphere->transform()->globalScale();
-        float sphereAbsoluteRadius = sphere->m_radius * std::max(std::max(sphereScale.x, sphereScale.y), sphereScale.z);
+        glm::vec3 boxScale    = box->transform()->globalScale();
 
-        float sphereNearestPointDistance = glm::length(spherePos - nearestPoint);
-        if (sphereNearestPointDistance < sphereAbsoluteRadius)
+        glm::vec3 spherePos = sphere->transform()->globalPosition() + RS * (sphere->m_center * sphereScale);
+        glm::vec3 boxPos    = box->transform()->globalPosition()    + RB * (box->m_center * boxScale);
+        glm::vec3 boxHalf   = box->m_halfSize * boxScale;
+
+        float radius = sphere->m_radius * std::max({sphereScale.x, sphereScale.y, sphereScale.z});
+
+        glm::vec3 local = glm::transpose(RB) * (spherePos - boxPos);
+
+        glm::vec3 closest = glm::clamp(local, -boxHalf, boxHalf);
+        glm::vec3 diff = local - closest;
+        float dist2 = glm::dot(diff, diff);
+
+        if (dist2 >= radius * radius) return false;
+
+        glm::vec3 localNormal;
+
+        if (dist2 > 1e-8f)
         {
-            outNormal = glm::normalize(nearestPoint - spherePos);
-            float boxNearestPointDistance = glm::length(boxPos - nearestPoint);
-            float sphereBoxDistance = glm::length(spherePos - boxPos);
-            outPenetration = sphereAbsoluteRadius - sphereNearestPointDistance;
-            return true;
+            float dist = std::sqrt(dist2);
+            localNormal = -diff / dist;
+            outPenetration = radius - dist;
         }
-        return false;
+        else
+        {
+            glm::vec3 faceDist = boxHalf - glm::abs(local);
+            int axis = 0;
+            if (faceDist.y < faceDist[axis]) axis = 1;
+            if (faceDist.z < faceDist[axis]) axis = 2;
+
+            float sign = local[axis] >= 0.0f ? 1.0f : -1.0f;
+            localNormal = glm::vec3(0.0f);
+            localNormal[axis] = -sign;
+            outPenetration = radius + faceDist[axis];
+        }
+
+        outNormal = glm::normalize(RB * localNormal);
+        return true;
     }
 
     void ResolveCollision(Collision& col)

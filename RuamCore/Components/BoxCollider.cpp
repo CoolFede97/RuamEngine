@@ -5,8 +5,11 @@
 #include "ModelRenderer.h"
 #include "PhysicsManager.h"
 #include "Entity.h"
+#include "RuamCore/Maths/Utilities/Conversions.h"
 #include "SceneManager.h"
 #include "Transform.h"
+#include "glm/trigonometric.hpp"
+#include <glm/gtc/quaternion.hpp>
 
 namespace RuamEngine
 {
@@ -23,11 +26,14 @@ namespace RuamEngine
     void BoxCollider::renderUpdate()
     {
         m_vertices.clear();
-        glm::vec3 boxCenter = transform()->globalPosition() + m_center;
         glm::vec3 boxScale = transform()->globalScale();
-        glm::vec3 halfX = glm::vec3(m_halfSize.x * boxScale.x, 0, 0);
-        glm::vec3 halfY = glm::vec3(0, m_halfSize.y * boxScale.y, 0);
-        glm::vec3 halfZ = glm::vec3(0, 0, m_halfSize.z * boxScale.z);
+
+        glm::quat boxRot = vec3ToQuat(transform()->globalRotation());
+
+        glm::vec3 boxCenter = transform()->globalPosition() + boxRot * (m_center * boxScale);
+        glm::vec3 halfX = boxRot * glm::vec3(m_halfSize.x * boxScale.x, 0, 0);
+        glm::vec3 halfY = boxRot * glm::vec3(0, m_halfSize.y * boxScale.y, 0);
+        glm::vec3 halfZ = boxRot * glm::vec3(0, 0, m_halfSize.z * boxScale.z);
 
         m_vertices.push_back({boxCenter - halfX - halfY - halfZ});
         m_vertices.push_back({boxCenter + halfX - halfY - halfZ});

@@ -32,6 +32,9 @@ namespace RuamEngine
             };
         }
     private:
+        std::vector<std::pair<Collider*, Collider*>> m_colliderPairKeys = {}; // Used when this collider is destroyed, so this collider is removed from s_previousCollisions from PhysicsManager
         virtual void GetAndSetWithModelRenderer();
+
+        friend class PhysicsManager;
     };
 }

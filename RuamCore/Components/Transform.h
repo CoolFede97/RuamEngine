@@ -3,13 +3,8 @@
 #include "Component.h"
 
 #include "Serial.h"
-#include "glm/glm.hpp"
 #include "JsonConverters.h"
 #include <list>
-
-#include "imgui.h"
-#include "backends/imgui_impl_glfw.h"
-#include "backends/imgui_impl_opengl3.h"
 
 namespace RuamEngine
 {

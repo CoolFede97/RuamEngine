@@ -6,14 +6,14 @@
      "TYPE": "GlobalLight",
      "m_disabledManually": false,
      "m_enabled": true,
-     "m_id": 27,
+     "m_id": 1,
      "m_openedInInspector": false
     },
     {
      "TYPE": "Transform",
      "m_disabledManually": false,
      "m_enabled": true,
-     "m_id": 26,
+     "m_id": 0,
      "m_openedInInspector": false,
      "m_position": [
       0.0,
@@ -53,7 +53,7 @@
       1.0,
       1.0
      ],
-     "m_id": 29,
+     "m_id": 3,
      "m_openedInInspector": false,
      "m_trigger": false
     },
@@ -61,7 +61,7 @@
      "TYPE": "ModelRenderer",
      "m_disabledManually": false,
      "m_enabled": true,
-     "m_id": 30,
+     "m_id": 4,
      "m_modelPath": "RuamCore/Assets/Models/Fede.obj",
      "m_openedInInspector": false
     },
@@ -70,7 +70,14 @@
      "entityCount": 0,
      "m_disabledManually": false,
      "m_enabled": true,
-     "m_id": 31,
+     "m_id": 5,
+     "m_openedInInspector": false
+    },
+    {
+     "TYPE": "test",
+     "m_disabledManually": false,
+     "m_enabled": true,
+     "m_id": 13,
      "m_openedInInspector": false
     },
     {
@@ -84,9 +91,9 @@
       0.0,
       0.0
      ],
-     "m_id": 32,
+     "m_id": 6,
      "m_mass": 1.0,
-     "m_openedInInspector": true,
+     "m_openedInInspector": false,
      "m_useGravity": true,
      "m_velocity": [
       -3.0,
@@ -98,8 +105,8 @@
      "TYPE": "Transform",
      "m_disabledManually": false,
      "m_enabled": true,
-     "m_id": 28,
-     "m_openedInInspector": true,
+     "m_id": 2,
+     "m_openedInInspector": false,
      "m_position": [
       4.699999809265137,
       0.0,
@@ -125,12 +132,12 @@
    "m_components": [
     {
      "TYPE": "GameCamera",
-     "m_aspectRatio": 1.5045180320739746,
+     "m_aspectRatio": 1.0045180320739746,
      "m_disabledManually": false,
      "m_enabled": true,
      "m_farPlane": 3000.0,
      "m_fov": 90.0,
-     "m_id": 34,
+     "m_id": 8,
      "m_nearPlane": 0.10000000149011612,
      "m_openedInInspector": false
     },
@@ -138,7 +145,7 @@
      "TYPE": "Transform",
      "m_disabledManually": false,
      "m_enabled": true,
-     "m_id": 33,
+     "m_id": 7,
      "m_openedInInspector": false,
      "m_position": [
       0.800000011920929,
@@ -178,7 +185,7 @@
       1.0,
       1.0
      ],
-     "m_id": 36,
+     "m_id": 10,
      "m_openedInInspector": false,
      "m_trigger": false
     },
@@ -186,7 +193,7 @@
      "TYPE": "ModelRenderer",
      "m_disabledManually": false,
      "m_enabled": true,
-     "m_id": 37,
+     "m_id": 11,
      "m_modelPath": "RuamCore/Assets/Models/zyzz.glb",
      "m_openedInInspector": false
     },
@@ -201,7 +208,7 @@
       0.0,
       0.0
      ],
-     "m_id": 38,
+     "m_id": 12,
      "m_mass": 4.0,
      "m_openedInInspector": true,
      "m_useGravity": true,
@@ -215,7 +222,7 @@
      "TYPE": "Transform",
      "m_disabledManually": false,
      "m_enabled": true,
-     "m_id": 35,
+     "m_id": 9,
      "m_openedInInspector": false,
      "m_position": [
       0.6000000238418579,

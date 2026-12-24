@@ -371,10 +371,35 @@ target_include_directories(RuamUtils INTERFACE ${CMAKE_SOURCE_DIR}/RuamCore/Ruam
 
 # ECS
 
-file (GLOB ECS_SRC "${CMAKE_SOURCE_DIR}/RuamCore/ECS/*.cpp")
-file (GLOB COMPONENTS_SRC "${CMAKE_SOURCE_DIR}/RuamCore/Components/*.cpp")
+file (GLOB ECS_SRC CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/RuamCore/ECS/*.cpp")
+file (GLOB COMPONENTS_SRC CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/RuamCore/Components/*.cpp")
+file (GLOB COMPONENT_HEADER_FILES CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/assets/components/*.h")
+set(GENERATED_COMPONENT_HEADER_INCLUDES "")
+set(GENERATED_COMPONENT_REGISTRATIONS "")
+foreach (COMPONENT_HEADER IN LISTS COMPONENT_HEADER_FILES)
+  file (READ "${COMPONENT_HEADER}" COMPONENT_HEADER_CONTENTS)
+  if (COMPONENT_HEADER_CONTENTS MATCHES "RUAMENGINE_GENERATED_COMPONENT: ([A-Za-z][A-Za-z0-9_]*)")
+    set(GENERATED_COMPONENT_NAME "${CMAKE_MATCH_1}")
+    string (APPEND GENERATED_COMPONENT_HEADER_INCLUDES "#include \"${GENERATED_COMPONENT_NAME}.h\"\n")
+    string (APPEND GENERATED_COMPONENT_REGISTRATIONS
+      "        ${GENERATED_COMPONENT_NAME}::${GENERATED_COMPONENT_NAME}Register();\n"
+      "        Component::compiledGeneratedComponentNames.push_back(\"${GENERATED_COMPONENT_NAME}\");\n")
+  endif()
+endforeach()
+set(GENERATED_COMPONENT_INITIALIZER "${CMAKE_CURRENT_BINARY_DIR}/GeneratedComponentsInitializer.cpp")
+file (WRITE "${GENERATED_COMPONENT_INITIALIZER}"
+  "#include \"ComponentsInitializer.h\"\n"
+  "#include \"Component.h\"\n"
+  "${GENERATED_COMPONENT_HEADER_INCLUDES}\n"
+  "namespace RuamEngine\n{\n"
+  "    void ComponentsInitializer::InitGeneratedComponents()\n"
+  "    {\n"
+  "${GENERATED_COMPONENT_REGISTRATIONS}"
+  "    }\n"
+  "}\n")
+list (APPEND ECS_SRC "${GENERATED_COMPONENT_INITIALIZER}")
 add_library(ECS STATIC ${ECS_SRC} ${COMPONENTS_SRC})
-target_include_directories(ECS PUBLIC "${CMAKE_SOURCE_DIR}/RuamCore/ECS" "${CMAKE_SOURCE_DIR}/RuamCore/Components" "${CMAKE_SOURCE_DIR}")
+target_include_directories(ECS PUBLIC "${CMAKE_SOURCE_DIR}/RuamCore/ECS" "${CMAKE_SOURCE_DIR}/RuamCore/Components" "${CMAKE_SOURCE_DIR}/assets/components" "${CMAKE_SOURCE_DIR}")
 target_link_libraries(ECS PUBLIC Serialization RuamUtils Time Core Rendering)
 
 # ///////////////////////////////////////////////////////////////////////////////////////////////
@@ -400,7 +425,7 @@ target_link_libraries(Physics PUBLIC ECS)
 
 # Components from assets
 
-file (GLOB COMPONENTS_ASSETS_SRC "${CMAKE_SOURCE_DIR}/assets/components/*.cpp")
+file (GLOB COMPONENTS_ASSETS_SRC CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/assets/components/*.cpp")
 add_library(AssetsComponents STATIC ${COMPONENTS_ASSETS_SRC})
 target_include_directories(AssetsComponents PUBLIC "${CMAKE_SOURCE_DIR}/assets/components")
 target_link_libraries(AssetsComponents PUBLIC ECS)

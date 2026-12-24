@@ -20,5 +20,6 @@ namespace RuamEngine
         Rigidbody::RigidbodyRegister();
         BoxCollider::BoxColliderRegister();
         SphereCollider::SphereColliderRegister();
+        InitGeneratedComponents();
     }
 }

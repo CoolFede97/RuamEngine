@@ -4,6 +4,7 @@
 #include <map>
 #include <memory>
 #include <string>
+#include <vector>
 #include "Editor.h"
 
 #define DECL_REGISTER_COMPONENT(ComponentName) \
@@ -40,6 +41,7 @@ namespace RuamEngine
 	public:
 
 		inline static std::map<std::string, ComponentFactory> componentRegistry;
+		inline static std::vector<std::string> compiledGeneratedComponentNames;
 		static constexpr bool s_unique = false;
 		virtual ~Component() = default;
 		explicit Component(const unsigned int entityId) : m_entity(nullptr), m_id(s_idCount++) {
@@ -91,13 +93,14 @@ namespace RuamEngine
         virtual void drawSerializedMembers();
 
         static void ComponentRegister();
-    	virtual std::string name() const { return "Component"; }
+		virtual std::string name() const { return m_customName.empty() ? "Component" : m_customName; }
     	friend class ComponentsInitializer;
         friend class Scene;
         friend class Entity;
 	protected:
 		Entity* m_entity;
 		const unsigned int m_id;
+		std::string m_customName;
 		static unsigned int s_idCount;
 		bool m_enabled = true;
 		bool m_started = false;

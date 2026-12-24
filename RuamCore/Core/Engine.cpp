@@ -36,6 +36,7 @@ namespace RuamEngine
         }
         Renderer::Init();
         ComponentsInitializer::InitComponents();
+        Editor::InitializeGeneratedComponents();
 
   		Input::SetWindow(Renderer::GetWindow());
   		Input::SetUp(Renderer::GetWindow());
@@ -143,6 +144,12 @@ namespace RuamEngine
         {
             if (s_state == EngineState::EditorMode)
             {
+                if (Editor::NeedsComponentRecompile())
+                {
+                    Editor::ShowComponentRecompilePopup();
+                    std::cerr << "Cannot enter Game Mode while generated components need a rebuild and restart.\n";
+                    return;
+                }
                 s_state = EngineState::GameMode;
                 std::cout << "Entered into Game Mode\n";
             }

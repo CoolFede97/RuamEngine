@@ -76,6 +76,7 @@ namespace RuamEngine
 		}
 
 		std::vector<Component*> getComponents() const;
+		Component* addPendingComponent(const std::string& componentName);
 		bool operator==(const Entity& obj) {
 			return this->m_id == obj.m_id;
 		}

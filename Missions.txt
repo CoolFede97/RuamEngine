@@ -1,5 +1,3 @@
-Make Box Colliders collider with rotation
-
 Make Collider::GetAndSetWithModelRenderer() take into account model offset
 
 Make sure I save which scene the game started with when entering play mode (because the scene might change during game mode, but when coming back to editor it should start at the original scene)

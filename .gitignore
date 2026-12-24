@@ -93,6 +93,7 @@ Desktop.ini
 
 # Archivo creado por imgui
 imgui.ini
+.ruamengine_pending_components
 
 # Audio
 *.wav

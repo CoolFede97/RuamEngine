@@ -18,11 +18,283 @@
 #include <cstring>
 #include <algorithm>
 #include <cmath>
+#include <filesystem>
+#include <fstream>
+#include <unordered_set>
 
 namespace RuamEngine
 {
 	Entity* Editor::s_selectedEntity = nullptr;
 	EditorCamera Editor::s_camera;
+	std::vector<std::string> Editor::s_pendingComponents;
+	bool Editor::s_showComponentRecompilePopup = false;
+
+	namespace
+	{
+		const std::filesystem::path PendingComponentsPath =
+			std::filesystem::path(PROJECT_ROOT_DIR) / ".ruamengine_pending_components";
+		const std::filesystem::path ComponentsDirectory =
+			std::filesystem::path(PROJECT_ROOT_DIR) / "assets" / "components";
+
+		bool IsValidComponentName(const std::string& name)
+		{
+			if (name.empty() || !((name[0] >= 'A' && name[0] <= 'Z') || (name[0] >= 'a' && name[0] <= 'z')))
+				return false;
+			for (char character : name)
+			{
+				if (!((character >= 'A' && character <= 'Z') ||
+					  (character >= 'a' && character <= 'z') ||
+					  (character >= '0' && character <= '9') || character == '_'))
+					return false;
+			}
+
+			static const std::unordered_set<std::string> reservedWords =
+			{
+				"alignas", "alignof", "and", "and_eq", "asm", "auto", "bitand", "bitor",
+				"bool", "break", "case", "catch", "char", "char8_t", "char16_t", "char32_t",
+				"class", "compl", "concept", "const", "consteval", "constexpr", "constinit",
+				"const_cast", "continue", "co_await", "co_return", "co_yield", "decltype",
+				"default", "delete", "do", "double", "dynamic_cast", "else", "enum", "explicit",
+				"export", "extern", "false", "float", "for", "friend", "goto", "if", "inline",
+				"int", "long", "mutable", "namespace", "new", "noexcept", "not", "not_eq",
+				"nullptr", "operator", "or", "or_eq", "private", "protected", "public", "register",
+				"reinterpret_cast", "requires", "return", "short", "signed", "sizeof", "static",
+				"static_assert", "static_cast", "struct", "switch", "template", "this", "thread_local",
+				"throw", "true", "try", "typedef", "typeid", "typename", "union", "unsigned", "using",
+				"virtual", "void", "volatile", "wchar_t", "while", "xor", "xor_eq", "import", "module"
+			};
+			return !reservedWords.contains(name);
+		}
+
+		bool PathEntryExists(const std::filesystem::path& path)
+		{
+			std::error_code error;
+			const auto status = std::filesystem::symlink_status(path, error);
+			if (error == std::errc::no_such_file_or_directory) return false;
+			return error || status.type() != std::filesystem::file_type::not_found;
+		}
+
+		bool GeneratedComponentFilesExist(const std::string& name)
+		{
+			std::error_code error;
+			const bool headerExists = std::filesystem::is_regular_file(ComponentsDirectory / (name + ".h"), error);
+			if (error || !headerExists) return false;
+			const bool sourceExists = std::filesystem::is_regular_file(ComponentsDirectory / (name + ".cpp"), error);
+			return !error && sourceExists;
+		}
+
+		bool WriteComponentFile(const std::filesystem::path& path, const std::string& contents)
+		{
+			std::ofstream file(path, std::ios::out | std::ios::binary);
+			if (!file) return false;
+			file.write(contents.data(), static_cast<std::streamsize>(contents.size()));
+			file.flush();
+			file.close();
+			return !file.fail();
+		}
+
+		void PersistPendingComponents()
+		{
+			if (Editor::s_pendingComponents.empty())
+			{
+				std::error_code error;
+				if (!std::filesystem::remove(PendingComponentsPath, error) && error)
+					std::cerr << "Could not remove the generated-component marker: " << error.message() << '\n';
+				return;
+			}
+
+			std::ofstream marker(PendingComponentsPath, std::ios::out | std::ios::trunc);
+			if (!marker)
+			{
+				std::cerr << "Could not update the generated-component marker.\n";
+				return;
+			}
+			for (const std::string& name : Editor::s_pendingComponents)
+				marker << name << '\n';
+			if (!marker)
+				std::cerr << "Could not finish updating the generated-component marker.\n";
+		}
+
+		void PruneMissingGeneratedComponents()
+		{
+			for (const std::string& name : Component::compiledGeneratedComponentNames)
+			{
+				if (!GeneratedComponentFilesExist(name))
+					Component::componentRegistry.erase(name);
+			}
+
+			auto pending = Editor::s_pendingComponents.begin();
+			while (pending != Editor::s_pendingComponents.end())
+			{
+				if (GeneratedComponentFilesExist(*pending))
+				{
+					++pending;
+					continue;
+				}
+				Component::componentRegistry.erase(*pending);
+				pending = Editor::s_pendingComponents.erase(pending);
+			}
+			PersistPendingComponents();
+		}
+	}
+
+	bool Editor::NeedsComponentRecompile()
+	{
+		return !s_pendingComponents.empty();
+	}
+
+	void Editor::ShowComponentRecompilePopup()
+	{
+		s_showComponentRecompilePopup = true;
+	}
+
+	const std::vector<std::string>& Editor::PendingComponentNames()
+	{
+		return s_pendingComponents;
+	}
+
+	void Editor::InitializeGeneratedComponents()
+	{
+		s_pendingComponents.clear();
+		for (const std::string& name : Component::compiledGeneratedComponentNames)
+		{
+			if (!GeneratedComponentFilesExist(name))
+				Component::componentRegistry.erase(name);
+		}
+
+		std::ifstream marker(PendingComponentsPath);
+		std::string name;
+		while (std::getline(marker, name))
+		{
+			if (!IsValidComponentName(name)) continue;
+			if (!GeneratedComponentFilesExist(name)) continue;
+			if (Component::componentRegistry.contains(name)) continue;
+
+			if (std::find(s_pendingComponents.begin(), s_pendingComponents.end(), name) == s_pendingComponents.end())
+				s_pendingComponents.push_back(name);
+			Component::componentRegistry.emplace(name, ComponentFactory{
+				[name](Entity* entity) -> Component* { return entity->addPendingComponent(name); }
+			});
+		}
+
+		PersistPendingComponents();
+	}
+
+	bool Editor::CreateComponent(const std::string& name, std::string& error)
+	{
+		if (!IsValidComponentName(name))
+		{
+			error = "Use a valid C++ identifier (letters, digits, underscores; start with a letter).";
+			return false;
+		}
+		if (!s_selectedEntity)
+		{
+			error = "Select an entity before creating a component.";
+			return false;
+		}
+		PruneMissingGeneratedComponents();
+		if (Component::componentRegistry.contains(name))
+		{
+			error = "A component with this name is already registered.";
+			return false;
+		}
+
+		const std::filesystem::path headerPath = ComponentsDirectory / (name + ".h");
+		const std::filesystem::path sourcePath = ComponentsDirectory / (name + ".cpp");
+		const std::filesystem::path lockPath = ComponentsDirectory / ".component-generation.lock";
+		std::error_code filesystemError;
+		if (!std::filesystem::create_directory(lockPath, filesystemError))
+		{
+			error = "Another component is being created, or generation is locked.";
+			return false;
+		}
+
+		bool headerCreated = false;
+		bool sourceCreated = false;
+		auto releaseLock = [&]()
+		{
+			std::error_code ignored;
+			std::filesystem::remove(lockPath, ignored);
+		};
+		auto removeCreatedFiles = [&]()
+		{
+			std::error_code ignored;
+			if (headerCreated) std::filesystem::remove(headerPath, ignored);
+			if (sourceCreated) std::filesystem::remove(sourcePath, ignored);
+		};
+
+		if (PathEntryExists(headerPath) || PathEntryExists(sourcePath))
+		{
+			error = "A file with this component name already exists.";
+			releaseLock();
+			return false;
+		}
+
+		const std::string headerContents =
+			"#pragma once\n"
+			"// RUAMENGINE_GENERATED_COMPONENT: " + name + "\n"
+			"#include \"Component.h\"\n\n"
+			"namespace RuamEngine\n"
+			"{\n"
+			"    class " + name + " : public Component\n"
+			"    {\n"
+			"    public:\n"
+			"        using Component::Component;\n\n"
+			"        std::vector<FieldInfo> fields() override { return {}; }\n"
+			"        void start() override;\n"
+			"        void update() override;\n"
+			"        void renderUpdate() override;\n"
+			"        void renderStart() override;\n\n"
+			"        DECL_REGISTER_COMPONENT(" + name + ");\n"
+			"    };\n"
+			"}\n";
+		const std::string sourceContents =
+			"#include \"" + name + ".h\"\n\n"
+			"#include \"Entity.h\"\n\n"
+			"namespace RuamEngine\n"
+			"{\n"
+			"    void " + name + "::start() {}\n"
+			"    void " + name + "::update() {}\n"
+			"    void " + name + "::renderUpdate() {}\n"
+			"    void " + name + "::renderStart() {}\n\n"
+			"    DEF_REGISTER_COMPONENT(" + name + ");\n"
+			"}\n";
+
+		headerCreated = true;
+		if (!WriteComponentFile(headerPath, headerContents))
+		{
+			error = "Could not write the component header.";
+			removeCreatedFiles();
+			releaseLock();
+			return false;
+		}
+		sourceCreated = true;
+		if (!WriteComponentFile(sourcePath, sourceContents))
+		{
+			error = "Could not write the component source.";
+			removeCreatedFiles();
+			releaseLock();
+			return false;
+		}
+		{
+			std::ofstream marker(PendingComponentsPath, std::ios::out | std::ios::app);
+			if (!marker || !(marker << name << '\n'))
+			{
+				error = "Could not persist the recompile-required warning.";
+				removeCreatedFiles();
+				releaseLock();
+				return false;
+			}
+		}
+
+		s_pendingComponents.push_back(name);
+		Component::componentRegistry.emplace(name, ComponentFactory{
+			[name](Entity* entity) -> Component* { return entity->addPendingComponent(name); }
+		});
+		Component::componentRegistry[name].addComponent(s_selectedEntity);
+		releaseLock();
+		return true;
+	}
 
 	void Editor::UpdateHierarchy()
 	{
@@ -203,8 +475,39 @@ namespace RuamEngine
 
 	void Editor::UpdateInspector()
 	{
-		if (s_selectedEntity == nullptr) return;
 		ImGui::Begin("Inspector");
+
+		if (NeedsComponentRecompile())
+		{
+			ImGui::TextColored(ImVec4(1.0f, 0.35f, 0.15f, 1.0f),
+				"New component files require a rebuild and application restart.");
+			for (const std::string& componentName : s_pendingComponents)
+				ImGui::BulletText("%s", componentName.c_str());
+			ImGui::Separator();
+		}
+
+		if (s_showComponentRecompilePopup)
+		{
+			ImGui::OpenPopup("ComponentRecompileRequired");
+			s_showComponentRecompilePopup = false;
+		}
+		if (ImGui::IsPopupOpen("ComponentRecompileRequired"))
+		{
+			ImGui::SetNextWindowSize(ImVec2(420.0f, 150.0f), ImGuiCond_Appearing);
+			ImGui::SetNextWindowSizeConstraints(ImVec2(300.0f, 110.0f), ImVec2(900.0f, 600.0f));
+		}
+		if (ImGui::BeginPopupModal("ComponentRecompileRequired"))
+		{
+			ImGui::TextWrapped("Rebuild and restart the engine before entering Game Mode.");
+			if (ImGui::Button("OK")) ImGui::CloseCurrentPopup();
+			ImGui::EndPopup();
+		}
+
+		if (s_selectedEntity == nullptr)
+		{
+			ImGui::End();
+			return;
+		}
 
 		ImGui::SetWindowFontScale(1.5f);
 		bool entityEnabled = s_selectedEntity->enabled();
@@ -260,25 +563,33 @@ namespace RuamEngine
 			ImGui::Text("Add a component:");
 			ImGui::Separator();
 
+			static char newComponentName[128] = "";
+			static std::string creationError;
 			if (ImGui::Button("Create component"))
 			{
+			    newComponentName[0] = '\0';
+			    creationError.clear();
 			    ImGui::OpenPopup("CreateNewComponent");
 			}
 			bool componentAdded = false;
 
 			if (ImGui::BeginPopup("CreateNewComponent"))
 			{
-			    static char newComponentName[128] = "";
 				if (ImGui::IsWindowAppearing()) ImGui::SetKeyboardFocusHere();
-
 				bool enterPressed = ImGui::InputText("Name", newComponentName, IM_ARRAYSIZE(newComponentName), ImGuiInputTextFlags_EnterReturnsTrue);
-				if (enterPressed)
+			    const bool createClicked = ImGui::Button("Create");
+				if (enterPressed || createClicked)
 				{
-				    std::cout << "TODO: Component created\n";
-					newComponentName[0] = '\0';
-					ImGui::CloseCurrentPopup();
-					componentAdded = true;
+					if (CreateComponent(newComponentName, creationError))
+					{
+						newComponentName[0] = '\0';
+						creationError.clear();
+						ImGui::CloseCurrentPopup();
+						componentAdded = true;
+					}
 				}
+				if (!creationError.empty())
+					ImGui::TextColored(ImVec4(1.0f, 0.0f, 0.0f, 1.0f), "%s", creationError.c_str());
 
 				ImGui::EndPopup();
 			}

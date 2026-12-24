@@ -129,6 +129,20 @@ namespace RuamEngine
 		}
 		return comps;
 	}
+
+	Component* Entity::addPendingComponent(const std::string& componentName)
+	{
+		for (Component* component : getComponents())
+		{
+			if (component->name() == componentName)
+				return component;
+		}
+
+		Component* component = addComponent<Component>();
+		component->m_customName = componentName;
+		return component;
+	}
+
 	void Entity::setComponentsEnabled(bool state)
 	{
 	    for (auto& cmpPair : m_components)
